@@ -42,6 +42,7 @@ def skills_list() -> tuple:
     return tuple(s.lower() for s in json.loads(path.read_text(encoding="utf-8"))["skills"])
 
 
+@lru_cache(maxsize=1024)
 def _pat(skill: str) -> re.Pattern:
     return re.compile(r"(?<![a-zA-Z0-9+#])" + re.escape(skill) + r"(?![a-zA-Z0-9+#])")
 
