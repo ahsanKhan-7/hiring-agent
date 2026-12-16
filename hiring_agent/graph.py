@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import math
 import operator
-from typing import Annotated, Optional, TypedDict
+from typing import Annotated, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
@@ -62,7 +62,7 @@ def find_flags(ranking: list, jd_skills: list, top_k: int, gap: float = CLOSE_CA
     return flags
 
 
-def build_graph(tools: Optional[ToolBackend] = None, llm: Optional[LLM] = None, checkpointer=None):
+def build_graph(tools: ToolBackend | None = None, llm: LLM | None = None, checkpointer=None):
     tools = tools or LocalTools()
     llm = llm or TemplateLLM()
     fallback = TemplateLLM()
@@ -111,7 +111,7 @@ def build_graph(tools: Optional[ToolBackend] = None, llm: Optional[LLM] = None, 
             prompt = build_prompt(state["jd_text"], c["name"], c["matched_skills"], c["missing_skills"])
             try:
                 qs = parse_numbered(await llm.generate(prompt))
-            except Exception:
+            except Exception:  # noqa: BLE001  any LLM failure falls back to templates
                 qs = []
             if len(qs) < 5:  # LLM failed or returned junk: never ship a short or empty plan
                 qs = parse_numbered(await fallback.generate(prompt))

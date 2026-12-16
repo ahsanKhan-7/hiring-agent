@@ -15,7 +15,6 @@ import os
 import re
 import uuid
 from contextlib import asynccontextmanager
-from typing import Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from langgraph.types import Command
@@ -70,7 +69,7 @@ def _default_graph_factory():
     return llm, (McpTools(url) if url else LocalTools())
 
 
-def create_app(graph=None, api_key: Optional[str] = None) -> FastAPI:
+def create_app(graph=None, api_key: str | None = None) -> FastAPI:
     api_key = api_key if api_key is not None else os.getenv("API_KEY")
 
     @asynccontextmanager
