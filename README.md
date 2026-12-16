@@ -55,7 +55,7 @@ This is a multi-step workflow with specialised roles, not a set of autonomous LL
 
 ## MCP server
 
-`hiring_agent/mcp_server.py` exposes `extract_skills` and `score_resumes` over MCP (built on the `mcp` 2.x `MCPServer`). Use it from Claude Desktop (`examples/claude_desktop_config.json`) or any MCP client. The workflow can call its tools over MCP by setting `MCP_SERVER_URL`; a test asserts the results are identical in-process and over MCP. Inputs are validated (max 50 resumes, 20,000 characters each).
+`hiring_agent/mcp_server.py` exposes `extract_skills` and `score_resumes` over MCP (built on the `mcp` 2.x `MCPServer`). Use it from any MCP client; `examples/mcp_client_config.json` is a ready stdio config. The workflow can call its tools over MCP by setting `MCP_SERVER_URL`; a test asserts the results are identical in-process and over MCP. Inputs are validated (max 50 resumes, 20,000 characters each).
 
 ## API
 
