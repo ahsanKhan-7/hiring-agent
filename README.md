@@ -14,6 +14,34 @@ flowchart LR
     F --> G
 ```
 
+## Project map
+
+How the files fit together, without opening the code:
+
+```mermaid
+flowchart TB
+    subgraph Entry["How you use it"]
+        API["api.py<br/>FastAPI service"]
+        DEMO["examples/demo.py"]
+        MCPS["mcp_server.py<br/>MCP tool server"]
+    end
+    subgraph Core["hiring_agent/"]
+        G["graph.py<br/>LangGraph state machine"]
+        TC["tools_client.py<br/>in-process or over MCP"]
+        S["scoring.py<br/>skills + weighted scorecard"]
+        L["llm.py<br/>interview questions + fallback"]
+    end
+    DB[("SQLite checkpoints<br/>pause and resume")]
+    API --> G
+    DEMO --> G
+    G --> TC --> S
+    MCPS --> S
+    G --> L
+    G <--> DB
+    T["tests/"] -.-> Core
+    CI["GitHub Actions CI"] -.-> T
+```
+
 ## What is real here, and what is not
 
 | Piece | What it actually is |
