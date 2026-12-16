@@ -56,7 +56,9 @@ def extract_skills(text: str) -> list:
 def redact_pii(text: str) -> str:
     """Drop contact details and the first line (usually the name)."""
     lines = (text or "").splitlines()
-    if lines and len(lines[0]) <= 40 and "@" not in lines[0] and not any(c.isdigit() for c in lines[0]):
+    first = lines[0] if lines else ""
+    is_header = bool(_SKILLS_START.match(first) or _OTHER.match(first))
+    if first and len(first) <= 40 and "@" not in first and not any(c.isdigit() for c in first) and not is_header:
         lines = lines[1:]
     out = "\n".join(lines)
     for rx in (_EMAIL, _URL, _PHONE):
