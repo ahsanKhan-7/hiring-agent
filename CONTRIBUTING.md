@@ -10,7 +10,7 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-The tests need no network and no API keys. CI runs them on Python 3.11 and 3.12.
+The tests need no network and no API keys. CI runs them on Python 3.11, 3.12 and 3.13. Before a pull request, also run `ruff check .`, `mypy` and `python eval/run_eval.py`. Optional: `pre-commit install`.
 
 ## Guidelines
 

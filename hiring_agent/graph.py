@@ -16,12 +16,13 @@ from __future__ import annotations
 import asyncio
 import math
 import operator
-from typing import Annotated, Optional, TypedDict
+from datetime import datetime, timezone
+from typing import Annotated, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
-from hiring_agent.llm import LLM, TemplateLLM, build_prompt, parse_numbered
+from hiring_agent.llm import LLM, PROMPT_VERSION, TemplateLLM, build_prompt, parse_numbered
 from hiring_agent.tools_client import LocalTools, ToolBackend
 
 CLOSE_CALL_GAP = 3.0  # points between the last shortlisted and first excluded candidate
@@ -62,7 +63,7 @@ def find_flags(ranking: list, jd_skills: list, top_k: int, gap: float = CLOSE_CA
     return flags
 
 
-def build_graph(tools: Optional[ToolBackend] = None, llm: Optional[LLM] = None, checkpointer=None):
+def build_graph(tools: ToolBackend | None = None, llm: LLM | None = None, checkpointer=None):
     tools = tools or LocalTools()
     llm = llm or TemplateLLM()
     fallback = TemplateLLM()
@@ -95,7 +96,10 @@ def build_graph(tools: Optional[ToolBackend] = None, llm: Optional[LLM] = None, 
         approve = bool(decision.get("approve", False))
         known = {c["name"] for c in state["ranking"]}
         excluded = [n for n in decision.get("exclude", []) if n in known]
-        return {"review": {"approve": approve, "exclude": excluded, "note": str(decision.get("note", ""))[:500]},
+        review = {"approve": approve, "exclude": excluded, "note": str(decision.get("note", ""))[:500],
+                  "reviewer": str(decision.get("reviewer", "") or "unknown")[:100],
+                  "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        return {"review": review,
                 "excluded": excluded,
                 "trace": [f"human_review: {'approved' if approve else 'rejected'}, excluded {excluded}"]}
 
@@ -107,17 +111,20 @@ def build_graph(tools: Optional[ToolBackend] = None, llm: Optional[LLM] = None, 
         return {"shortlist": out, "trace": [f"shortlist: {[c['name'] for c in out]}"]}
 
     async def interview_plan(state: ScreeningState):
+        llm_slots = asyncio.Semaphore(4)  # bound concurrent LLM calls per run
+
         async def one(c):
             prompt = build_prompt(state["jd_text"], c["name"], c["matched_skills"], c["missing_skills"])
             try:
-                qs = parse_numbered(await llm.generate(prompt))
-            except Exception:
+                async with llm_slots:
+                    qs = parse_numbered(await llm.generate(prompt))
+            except Exception:  # noqa: BLE001  any LLM failure falls back to templates
                 qs = []
             if len(qs) < 5:  # LLM failed or returned junk: never ship a short or empty plan
                 qs = parse_numbered(await fallback.generate(prompt))
             return c["name"], qs
         pairs = await asyncio.gather(*(one(c) for c in state["shortlist"]))
-        return {"interviews": dict(pairs), "trace": [f"interview_plan: {len(pairs)} plan(s)"]}
+        return {"interviews": dict(pairs), "trace": [f"interview_plan: {len(pairs)} plan(s), prompt {PROMPT_VERSION}"]}
 
     async def finalize(state: ScreeningState):
         if not state["ranking"]:

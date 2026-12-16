@@ -1,0 +1,168 @@
+{
+ "version": 1,
+ "description": "Synthetic, developer-authored screening set. Grades: 3 strong fit, 2 partial, 1 weak, 0 no fit. Labels were written from the rubric in eval/README.md before the scorer was run on them.",
+ "jds": [
+  {
+   "id": "ml_engineer",
+   "text": "Machine Learning Engineer. You will build and deploy machine learning models in Python. Required: python, pytorch, scikit-learn, docker, sql, machine learning. Nice to have: kubernetes, fastapi, aws.",
+   "resumes": [
+    {
+     "name": "A1",
+     "text": "Experience\nJan 2021 - Present ML Engineer, Acme\nTrained pytorch and scikit-learn models in python, served them with fastapi in docker on kubernetes, wrote sql feature pipelines on aws.\nEducation\nBS Computer Science",
+     "grade": 3,
+     "note": "all required skills with evidence, 5+ years"
+    },
+    {
+     "name": "A2",
+     "text": "Experience\nJun 2023 - Present Junior ML Engineer\nBuilt scikit-learn and pytorch machine learning models in python, packaged them with docker, queried data with sql.\nEducation\nBS Data Science",
+     "grade": 3,
+     "note": "all required skills with evidence, fewer years"
+    },
+    {
+     "name": "A3",
+     "text": "Experience\n2022 - 2024 Data Scientist\nUsed python, pandas and scikit-learn for machine learning experiments and sql reporting.\nProjects\nImage classifier in pytorch",
+     "grade": 2,
+     "note": "most skills, no docker"
+    },
+    {
+     "name": "A4",
+     "text": "Experience\n2020 - 2024 Backend Developer\nBuilt fastapi services in python with docker and postgresql on aws.",
+     "grade": 1,
+     "note": "adjacent engineering, no ML"
+    },
+    {
+     "name": "A5",
+     "text": "Skills\npython pytorch scikit-learn docker sql machine learning kubernetes\nExperience\n2021 - 2024 Retail Associate\nCustomer service and stock management",
+     "grade": 0,
+     "note": "keyword stuffing, no evidence"
+    },
+    {
+     "name": "A6",
+     "text": "Experience\n2019 - 2024 Research Assistant\nDeep learning research with pytorch and python, published papers on machine learning.",
+     "grade": 2,
+     "note": "strong ML, missing deployment stack"
+    },
+    {
+     "name": "A7",
+     "text": "Experience\n2018 - 2024 Accountant\nPrepared financial statements in excel.",
+     "grade": 0,
+     "note": "unrelated"
+    },
+    {
+     "name": "A8",
+     "text": "Experience\n2023 - 2024 Intern\nHelped the team with python scripts and git.\nEducation\nBS Mathematics",
+     "grade": 1,
+     "note": "junior, weak match"
+    }
+   ]
+  },
+  {
+   "id": "data_analyst",
+   "text": "Data Analyst. Turn business data into dashboards and insights. Required: sql, excel, tableau, python, pandas, statistics. Nice to have: power bi.",
+   "resumes": [
+    {
+     "name": "B1",
+     "text": "Experience\nMar 2020 - Present Senior Data Analyst\nBuilt tableau and power bi dashboards from sql, analysed data with python pandas and statistics, automated excel reports.",
+     "grade": 3,
+     "note": "all skills with evidence"
+    },
+    {
+     "name": "B2",
+     "text": "Experience\n2022 - 2024 Business Analyst\nWrote sql queries, built excel and tableau reports, basic statistics.",
+     "grade": 2,
+     "note": "most skills, no python"
+    },
+    {
+     "name": "B3",
+     "text": "Experience\n2021 - 2024 Data Scientist\npython pandas statistics machine learning and sql.",
+     "grade": 2,
+     "note": "technical, no BI tools"
+    },
+    {
+     "name": "B4",
+     "text": "Skills\nsql excel tableau python pandas statistics power bi\nExperience\n2020 - 2024 Waiter",
+     "grade": 0,
+     "note": "keyword stuffing"
+    },
+    {
+     "name": "B5",
+     "text": "Experience\n2017 - 2024 Marketing Manager\nRan campaigns and used excel for budgets.",
+     "grade": 1,
+     "note": "one skill"
+    },
+    {
+     "name": "B6",
+     "text": "Experience\n2023 - 2024 Junior Analyst\nCleaned data with python pandas, made excel charts, learning sql and tableau.",
+     "grade": 2,
+     "note": "partial skills, junior"
+    },
+    {
+     "name": "B7",
+     "text": "Experience\n2015 - 2024 Software Engineer\nJava and c++ systems programming.",
+     "grade": 0,
+     "note": "unrelated stack"
+    },
+    {
+     "name": "B8",
+     "text": "Experience\n2019 - 2024 Reporting Analyst\nOwned sql pipelines, tableau dashboards and excel models; statistics for A/B tests; python pandas automation.",
+     "grade": 3,
+     "note": "all skills with evidence"
+    }
+   ]
+  },
+  {
+   "id": "backend_dev",
+   "text": "Backend Developer. Design and run REST APIs. Required: python, fastapi, postgresql, docker, git, rest api. Nice to have: redis, aws, kubernetes.",
+   "resumes": [
+    {
+     "name": "C1",
+     "text": "Experience\nJan 2019 - Present Backend Engineer\nDesigned rest api services in python with fastapi, postgresql and redis, deployed with docker on aws and kubernetes, git flow.",
+     "grade": 3,
+     "note": "all skills"
+    },
+    {
+     "name": "C2",
+     "text": "Experience\n2022 - 2024 Software Developer\nBuilt rest api endpoints in python flask with postgresql, used git and docker.",
+     "grade": 2,
+     "note": "no fastapi"
+    },
+    {
+     "name": "C3",
+     "text": "Experience\n2021 - 2024 Frontend Developer\nreact javascript typescript and css, some git.",
+     "grade": 1,
+     "note": "frontend"
+    },
+    {
+     "name": "C4",
+     "text": "Skills\npython fastapi postgresql docker git rest api redis aws\nExperience\n2022 - 2024 Delivery Driver",
+     "grade": 0,
+     "note": "keyword stuffing"
+    },
+    {
+     "name": "C5",
+     "text": "Experience\n2020 - 2024 Backend Engineer\nnode.js and express rest api with postgresql, docker and git.",
+     "grade": 2,
+     "note": "backend, other language"
+    },
+    {
+     "name": "C6",
+     "text": "Experience\n2023 - Present Python Developer\nfastapi services with postgresql, docker and git, writing rest api tests.",
+     "grade": 3,
+     "note": "all required skills, junior"
+    },
+    {
+     "name": "C7",
+     "text": "Experience\n2016 - 2024 Teacher\nTaught mathematics.",
+     "grade": 0,
+     "note": "unrelated"
+    },
+    {
+     "name": "C8",
+     "text": "Experience\n2020 - 2024 Data Engineer\npython sql pipelines with docker and git on aws.",
+     "grade": 1,
+     "note": "adjacent"
+    }
+   ]
+  }
+ ]
+}

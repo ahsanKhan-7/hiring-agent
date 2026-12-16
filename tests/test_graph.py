@@ -3,7 +3,6 @@ from conftest import CLEAN_SET, GOOD, JD, OFF, STUFFER
 from langgraph.types import Command
 
 from hiring_agent.graph import find_flags, initial_state
-from hiring_agent.llm import TemplateLLM
 
 CFG = {"configurable": {"thread_id": "t"}}
 
@@ -100,6 +99,7 @@ class JunkLLM:
 @pytest.mark.parametrize("llm", [BrokenLLM(), JunkLLM()])
 async def test_bad_llm_never_produces_a_short_plan(llm):
     from langgraph.checkpoint.memory import MemorySaver
+
     from hiring_agent.graph import build_graph
     g = build_graph(llm=llm, checkpointer=MemorySaver())
     out = await g.ainvoke(initial_state(JD, CLEAN_SET, top_k=2), cfg(10))
@@ -108,6 +108,7 @@ async def test_bad_llm_never_produces_a_short_plan(llm):
 
 async def test_good_llm_output_is_used():
     from langgraph.checkpoint.memory import MemorySaver
+
     from hiring_agent.graph import build_graph
 
     class Fixed:

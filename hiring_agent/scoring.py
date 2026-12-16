@@ -11,7 +11,6 @@ import re
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
-from typing import Optional
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
@@ -23,7 +22,7 @@ ALIASES = {"nlp": "natural language processing", "ml": "machine learning", "js":
            "sklearn": "scikit-learn", "llms": "llm", "postgres": "postgresql", "k8s": "kubernetes",
            "genai": "generative ai", "gen ai": "generative ai"}
 
-_MONTHS = {m: i for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
+_MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
 _EXP_START = re.compile(r"^\s*(work experience|professional experience|experience|employment)\s*:?\s*$", re.I | re.M)
 _END = re.compile(r"^\s*(education|projects?|skills|technical skills|certifications?|awards|summary|languages)\s*:?\s*$",
                   re.I | re.M)
@@ -43,6 +42,7 @@ def skills_list() -> tuple:
     return tuple(s.lower() for s in json.loads(path.read_text(encoding="utf-8"))["skills"])
 
 
+@lru_cache(maxsize=1024)
 def _pat(skill: str) -> re.Pattern:
     return re.compile(r"(?<![a-zA-Z0-9+#])" + re.escape(skill) + r"(?![a-zA-Z0-9+#])")
 
@@ -57,7 +57,9 @@ def extract_skills(text: str) -> list:
 def redact_pii(text: str) -> str:
     """Drop contact details and the first line (usually the name)."""
     lines = (text or "").splitlines()
-    if lines and len(lines[0]) <= 40 and "@" not in lines[0] and not any(c.isdigit() for c in lines[0]):
+    first = lines[0] if lines else ""
+    is_header = bool(_SKILLS_START.match(first) or _OTHER.match(first))
+    if first and len(first) <= 40 and "@" not in first and not any(c.isdigit() for c in first) and not is_header:
         lines = lines[1:]
     out = "\n".join(lines)
     for rx in (_EMAIL, _URL, _PHONE):
@@ -74,7 +76,7 @@ def split_skills_section(text: str) -> tuple:
     return text[:m.start()] + (rest[end.start():] if end else ""), rest[:end.start()] if end else rest
 
 
-def experience_years(text: str, today: Optional[date] = None) -> float:
+def experience_years(text: str, today: date | None = None) -> float:
     """Union of date ranges inside the Experience section (overlaps merged, education ignored)."""
     today = today or date.today()
     now = today.year * 12 + today.month
@@ -90,7 +92,7 @@ def experience_years(text: str, today: Optional[date] = None) -> float:
         e = now if m["now"] else int(m["y2"]) * 12 + _MONTHS.get((m["m2"] or "")[:3].lower(), 12)
         if e >= s:
             spans.append((s, min(e, now)))
-    merged = []
+    merged: list[list[int]] = []
     for s, e in sorted(spans):
         if merged and s <= merged[-1][1]:
             merged[-1][1] = max(merged[-1][1], e)
@@ -99,7 +101,7 @@ def experience_years(text: str, today: Optional[date] = None) -> float:
     return round(sum(e - s for s, e in merged) / 12, 2)
 
 
-def score_resumes(jd_text: str, resumes: list, today: Optional[date] = None) -> list:
+def score_resumes(jd_text: str, resumes: list, today: date | None = None) -> list:
     """Rank resumes (list of {"name","text"}) against a JD. Best first, with exact breakdowns."""
     jd_skills = extract_skills(jd_text)
     texts = [redact_pii(r["text"]) for r in resumes]
@@ -113,7 +115,7 @@ def score_resumes(jd_text: str, resumes: list, today: Optional[date] = None) -> 
         tfidf = []
 
     ranked = []
-    for r, text, tf in zip(resumes, texts, tfidf):
+    for r, text, tf in zip(resumes, texts, tfidf, strict=True):
         body, listed_section = split_skills_section(text)
         evidence, listed = set(extract_skills(body)), set(extract_skills(listed_section))
         listed_only = sorted((listed - evidence) & set(jd_skills))
@@ -124,10 +126,11 @@ def score_resumes(jd_text: str, resumes: list, today: Optional[date] = None) -> 
             full = (evidence & jd) - set(listed_only)  # skills with evidence in the resume body
             coverage = (len(full) + LISTED_ONLY_CREDIT * len(listed_only)) / len(jd)
         years = experience_years(r["text"], today)
-        signals = {"tfidf": tf, "skills": coverage, "experience": min(years / MAX_YEARS, 1.0)}
-        used = {k: w for k, w in WEIGHTS.items() if signals[k] is not None}
+        signals: dict[str, float | None] = {"tfidf": tf, "skills": coverage, "experience": min(years / MAX_YEARS, 1.0)}
+        present = {k: v for k, v in signals.items() if v is not None}
+        used = {k: w for k, w in WEIGHTS.items() if k in present}
         total = sum(used.values())
-        contrib = {k: round(100 * (w / total) * min(max(signals[k], 0.0), 1.0), 2) for k, w in used.items()}
+        contrib = {k: round(100 * (w / total) * min(max(present[k], 0.0), 1.0), 2) for k, w in used.items()}
         ranked.append({"name": r["name"], "score": round(sum(contrib.values()), 2), "contributions": contrib,
                        "matched_skills": matched, "missing_skills": sorted(jd - set(matched)),
                        "listed_only_skills": listed_only, "experience_years": years})
