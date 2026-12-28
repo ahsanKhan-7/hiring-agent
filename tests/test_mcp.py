@@ -35,5 +35,8 @@ async def test_server_rejects_malformed_and_oversized_input():
     async with Client(server) as client:
         bad = await client.call_tool("score_resumes", {"jd_text": JD, "resumes": [{"nope": 1}]})
         assert bad.is_error
+        assert "must be an object with 'name' and 'text'" in bad.content[0].text
         too_many = [{"name": str(i), "text": "x"} for i in range(51)]
-        assert (await client.call_tool("score_resumes", {"jd_text": JD, "resumes": too_many})).is_error
+        oversized = await client.call_tool("score_resumes", {"jd_text": JD, "resumes": too_many})
+        assert oversized.is_error
+        assert "At most 50 resumes per call." in oversized.content[0].text

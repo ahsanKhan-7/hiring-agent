@@ -6,6 +6,7 @@ Run over stdio:  python -m hiring_agent.mcp_server
 from __future__ import annotations
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from hiring_agent import scoring
 
@@ -18,12 +19,14 @@ server = MCPServer("hiring-tools", instructions=(
 
 
 def _check(resumes: list) -> list:
+    # ToolError, not ValueError: MCPServer hides the message of any other exception from the
+    # client, so the caller would only see "Error executing tool score_resumes".
     if len(resumes) > MAX_RESUMES:
-        raise ValueError(f"At most {MAX_RESUMES} resumes per call.")
+        raise ToolError(f"At most {MAX_RESUMES} resumes per call.")
     clean = []
     for r in resumes:
         if not isinstance(r, dict) or "name" not in r or "text" not in r:
-            raise ValueError("Each resume must be an object with 'name' and 'text'.")
+            raise ToolError("Each resume must be an object with 'name' and 'text'.")
         clean.append({"name": str(r["name"])[:100], "text": str(r["text"])[:MAX_CHARS]})
     return clean
 
