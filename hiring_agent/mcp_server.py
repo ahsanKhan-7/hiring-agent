@@ -1,4 +1,4 @@
-"""MCP server exposing the screening tools, so any MCP client (Claude Desktop, an agent, the
+"""MCP server exposing the screening tools, so any MCP client (a desktop assistant, an agent, the
 LangGraph workflow in this repo) can call them.
 
 Run over stdio:  python -m hiring_agent.mcp_server

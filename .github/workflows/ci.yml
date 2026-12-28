@@ -1,15 +1,73 @@
 name: ci
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  quality:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: pip
       - run: pip install -e ".[dev]"
-      - run: pytest -q
+      - name: Lint
+        run: ruff check .
+      - name: Type check
+        run: mypy
+      - name: Tests with coverage (fails under 85%)
+        run: pytest -q --cov --cov-report=term --cov-report=xml
+      - name: Ranking evaluation
+        run: python eval/run_eval.py
+      - name: Scoring benchmark (smoke run, numbers are not compared)
+        run: python bench/run_bench.py --skip-api --reps 5
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependency audit
+        run: |
+          pip install -e ".[llm]" pip-audit
+          pip freeze --exclude-editable > /tmp/requirements.txt
+          pip-audit -r /tmp/requirements.txt
+      - name: Secret scan of the full history
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t hiring-agent:ci .
+      - name: Start and wait for the health check
+        run: |
+          docker run -d --name ha -p 8000:8000 -e API_KEY=ci hiring-agent:ci
+          for i in $(seq 1 30); do
+            s=$(docker inspect --format '{{.State.Health.Status}}' ha)
+            [ "$s" = healthy ] && exit 0
+            sleep 2
+          done
+          docker logs ha
+          exit 1
+      - name: Runs as a non-root user
+        run: test "$(docker exec ha id -u)" != "0"

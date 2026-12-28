@@ -12,7 +12,8 @@ from hiring_agent.graph import build_graph, initial_state  # noqa: E402
 
 JD = "We need Python, pandas, scikit-learn, sql and machine learning skills, plus git."
 RESUMES = [
-    {"name": "Ann", "text": "Ann\nExperience\nJan 2024 - Dec 2024 Data Scientist\nPython pandas scikit-learn sql machine learning git"},
+    {"name": "Ann", "text": "Ann\nExperience\nJan 2024 - Dec 2024 Data Scientist\n"
+                            "Python pandas scikit-learn sql machine learning git"},
     {"name": "Bob", "text": "Bob\nSkills\npython pandas scikit-learn sql machine learning git\nExperience\n2024 - 2025 Barista"},
     {"name": "Cy", "text": "Cy\nExperience\n2024 - 2025 Chef\nKitchen management"},
 ]

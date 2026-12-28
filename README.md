@@ -1,6 +1,37 @@
 # Hiring Agent
 
-A resume-screening **workflow** built with LangGraph, with a human-in-the-loop checkpoint, an **MCP server** that exposes its tools, and a **FastAPI** service around it. Runs fully offline by default; an LLM is optional.
+A resume-screening service that ranks candidates with a transparent scorecard, pauses for a
+person whenever a ranking looks risky, and writes interview plans with an LLM that can fail
+safely. Built with LangGraph, an MCP tool server and FastAPI. Runs fully offline by default.
+
+[![ci](https://github.com/ahsanKhan-7/hiring-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/ahsanKhan-7/hiring-agent/actions/workflows/ci.yml)
+
+## The problem
+
+Recruiters skim a pile of resumes and keyword filters reward whoever pastes the JD into a
+skills list. LLM rankers are worse for this job: the order changes between calls, the reason
+is hidden, and text in a resume can steer them. This project ranks with a fixed formula that
+shows its working, flags what needs a human, and keeps the human decision in an audit trail.
+
+## Results
+
+Measured on 2026-12-16, 4 vCPU Intel Xeon 2.10GHz, Python 3.13. Commands to reproduce are below.
+
+| What | Result |
+|---|---|
+| Ranking quality, NDCG@3 on a 24-resume graded set | **1.000** (TF-IDF only 0.761, keyword overlap 0.813) |
+| Keyword-stuffed resumes, average rank of 8 | 5.0 (both baselines: 2.0) |
+| Scoring 100 resumes, P50 / P95 / P99 | 24.5 / 25.8 / 26.3 ms |
+| `POST /v1/screenings`, 8 resumes, one client, P50 / P95 / P99 | 17.1 / 23.0 / 24.9 ms |
+| Throughput, one uvicorn worker | about 60 screenings per second |
+| Tests | 71 passing, 95% line and branch coverage |
+
+The eval set is small, synthetic and written by the author, so treat the ranking number as a
+design check, not proof of real-world accuracy. Details: [`eval/RESULTS.md`](eval/RESULTS.md),
+[`bench/RESULTS.md`](bench/RESULTS.md). LLM latency and cost with a real model are not
+measured here.
+
+## How it works
 
 ```mermaid
 flowchart LR
@@ -14,9 +45,17 @@ flowchart LR
     F --> G
 ```
 
-## Project map
+| Step | What it actually is |
+|---|---|
+| `analyze_jd`, `rank` | Deterministic tool calls: extract skills, then a weighted scorecard (25% TF-IDF, 55% evidence-weighted skills, 20% experience). In-process or over MCP. |
+| `critic` | A **rule-based** reviewer, not an LLM. Flags keyword stuffing, a close call at the shortlist cutoff, and a JD with too few known skills. |
+| `human_review` | A real LangGraph `interrupt`. The run is checkpointed and resumes with a person's decision, even after a restart. |
+| `interview_plan` | The only LLM step, with timeout, retries and a template fallback, so a plan is never short or empty. |
 
-How the files fit together, without opening the code:
+This is a workflow with specialised steps, not a set of autonomous agents. Why:
+[`docs/adr/0001-deterministic-scoring.md`](docs/adr/0001-deterministic-scoring.md).
+
+## Project map
 
 ```mermaid
 flowchart TB
@@ -42,52 +81,116 @@ flowchart TB
     CI["GitHub Actions CI"] -.-> T
 ```
 
-## What is real here, and what is not
-
-| Piece | What it actually is |
-|---|---|
-| `analyze_jd`, `rank` | Deterministic tool calls (extract skills, weighted scorecard). Run in-process or over MCP. |
-| `critic` | A **rule-based** reviewer, not an LLM. Flags keyword stuffing (skills only in a bare list), a close call at the shortlist cutoff, and a JD with too few known skills. |
-| `human_review` | A real LangGraph `interrupt`. The run pauses, is checkpointed, and resumes with a person's decision, even after the process restarts. |
-| `interview_plan` | The only LLM step. If the LLM errors or returns fewer than 5 numbered questions, a template fallback is used, so a plan is never short or empty. |
-
-This is a multi-step workflow with specialised roles, not a set of autonomous LLM agents. The design goal is that the risky decisions (who is excluded) stay with a human and everything else is reproducible.
-
-## MCP server
-
-`hiring_agent/mcp_server.py` exposes `extract_skills` and `score_resumes` over MCP (built on the `mcp` 2.x `MCPServer`). Use it from Claude Desktop (`examples/claude_desktop_config.json`) or any MCP client. The workflow can call its tools over MCP by setting `MCP_SERVER_URL`; a test asserts the results are identical in-process and over MCP. Inputs are validated (max 50 resumes, 20,000 characters each).
-
-## API
+## Quick start
 
 ```bash
+python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
+python examples/demo.py                                   # one screening, no server
 uvicorn hiring_agent.api:app_factory --factory --port 8000
 ```
 
-| Endpoint | Purpose |
-|---|---|
-| `POST /screenings` | Run a screening. Returns `completed` or `awaiting_review` with the critic's flags. |
-| `GET /screenings/{id}` | Current state, ranking with per-signal breakdown, shortlist, interview plans, trace. |
-| `POST /screenings/{id}/review` | Resume a paused run: `{"approve": true, "exclude": ["name"], "note": "..."}`. 409 if not waiting. |
-| `GET /health` | Liveness. |
-
-Config: `API_KEY` (require `X-API-Key`), `CHECKPOINT_DB` (SQLite file, default `checkpoints.db`), `MCP_SERVER_URL`, `GEMINI_API_KEY` and `GEMINI_MODEL` (optional real LLM via `pip install -e ".[llm]"`).
-
-Docker: `docker build -t hiring-agent . && docker run -p 8000:8000 -v hiring-data:/data hiring-agent`
-
-Try it without the API: `python examples/demo.py`.
-
-## Tests
-
 ```bash
-pytest -q        # 41 tests, no network, no API keys
+curl -s localhost:8000/v1/screenings -H 'content-type: application/json' -d '{
+  "jd_text": "Backend developer: python, fastapi, postgresql, docker, git",
+  "resumes": [{"name": "c1", "text": "Experience\n2020 - 2024 Backend Engineer\npython fastapi postgresql docker git"}],
+  "top_k": 1}'
 ```
 
-Covered: scoring and blind mode, each critic rule, the graph's clean path, pause, approve, reject, exclusion, garbage resume values, no resumes, thread isolation, broken and junk LLM output, the MCP server's tools and validation, MCP vs in-process equivalence, every API route and validation case, API key enforcement, and a screening that stays resumable across an app restart with the real SQLite checkpointer. The stdio transport and a live uvicorn server were also smoke tested by hand.
+With Docker (non-root image with a health check):
+
+```bash
+docker build -t hiring-agent .
+docker run -p 8000:8000 -e API_KEY=change-me -v hiring-data:/data hiring-agent
+```
+
+## API
+
+All routes are under `/v1`; the unprefixed paths still work for older clients.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /v1/screenings` | Run a screening. Returns `completed`, or `awaiting_review` with the critic's flags. Send `Idempotency-Key` to make retries safe. |
+| `GET /v1/screenings/{id}` | State, ranking with per-signal breakdown, shortlist, interview plans, trace. |
+| `POST /v1/screenings/{id}/review` | Resume a paused run: `{"approve": true, "exclude": ["c2"], "note": "...", "reviewer": "sam"}`. `409` if not waiting. |
+| `DELETE /v1/screenings/{id}` | Erase the run's checkpoints. `204`. |
+| `GET /health` | Liveness. |
+| `GET /ready` | Readiness: the checkpoint store answers. `503` otherwise. |
+| `GET /metrics` | Prometheus metrics (needs the API key): requests, latency, LLM calls, tokens, cost. |
+
+Every response carries `X-Request-ID`. Errors: `401` bad key, `411` chunked body, `413` body
+too large, `422` validation, `429` rate limited with `Retry-After`.
+
+## Configuration
+
+Copy [`.env.example`](.env.example). Everything is optional.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `API_KEY` | empty | Required `X-API-Key`. Empty disables auth, for local use only. |
+| `CHECKPOINT_DB` | `checkpoints.db` | SQLite file for paused and finished runs |
+| `MCP_SERVER_URL` | empty | Call a remote MCP tool server instead of in-process tools |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | empty, `gemini-2.5-flash` | Real LLM for interview plans (`pip install -e ".[llm]"`) |
+| `LLM_TIMEOUT_S`, `LLM_MAX_RETRIES` | 20, 2 | LLM call limits |
+| `LLM_PRICE_IN_PER_1K`, `LLM_PRICE_OUT_PER_1K` | 0 | Prices used only for the cost metric |
+| `RATE_LIMIT_PER_MINUTE` | 60 | Per client, on screening routes |
+| `MAX_BODY_BYTES` | 2000000 | Request body cap |
+| `LOG_LEVEL` | INFO | JSON logs to stdout |
+
+## MCP server
+
+`hiring_agent/mcp_server.py` exposes `extract_skills` and `score_resumes` (MCP 2.x
+`MCPServer`). Use it from any MCP client; [`examples/mcp_client_config.json`](examples/mcp_client_config.json)
+is a ready stdio config. A test asserts results are identical in-process and over MCP.
+Inputs are capped at 50 resumes of 20,000 characters.
+
+## Evaluation, tests and benchmarks
+
+```bash
+pytest -q --cov                 # 71 tests, no network, no keys, fails under 85% coverage
+python eval/run_eval.py         # NDCG@3, Precision@3, MRR against two baselines
+python bench/run_bench.py       # scorer and HTTP latency, prints your hardware
+ruff check . && mypy            # lint and types
+```
+
+The tests cover scoring and blind mode, each critic rule, every graph path (clean, pause,
+approve, reject, exclude), garbage input, broken and junk LLM output, retries and timeouts,
+prompt injection through the JD, the MCP server, every API route and error code, idempotency,
+erasure, restart-safe resume with the real SQLite saver, and counterfactual fairness (names,
+contact details and pronouns do not change a score).
+
+CI runs all of this on Python 3.11 to 3.13, plus `pip-audit`, a full-history gitleaks scan
+and a Docker build that must become healthy as a non-root user.
+
+## Security and responsible use
+
+Summary in [`SECURITY.md`](SECURITY.md), full analysis in
+[`docs/threat-model.md`](docs/threat-model.md), and the scorer's limits in
+[`docs/scoring-card.md`](docs/scoring-card.md). In short: the LLM never ranks and never sees
+resume text, inputs are capped, logs carry no resume content, and runs can be erased.
+
+Hiring tools are regulated in some places (for example NYC Local Law 144 and the EU AI Act).
+This tool is built to help a person prioritise, never to auto-reject. Audit outcomes on your
+own data before real use.
 
 ## Limitations
 
-- Scoring is a keyword and TF-IDF scorecard (no embeddings here), built to prioritise human review. It was not validated on real hiring outcomes.
-- Blind mode removes obvious identifiers only. Hiring tools are regulated in some places (for example NYC Local Law 144, the EU AI Act). Audit outcomes before any real use and never auto-reject.
-- No authentication beyond an optional shared API key, no rate limiting, and resume text is stored in the checkpoint database. Treat it as a prototype for personal data.
-- The Gemini path (`GeminiLLM`) is not exercised in CI because it needs a key.
+- Keyword and TF-IDF scoring with a 90-skill vocabulary; no embeddings, so synonyms outside
+  the alias list are missed.
+- Not validated on real hiring outcomes; the eval set is synthetic.
+- One shared API key, no per-user roles. Rate limit is per process.
+- SQLite allows one writer, so one worker; resume text is stored unencrypted until deleted.
+- The Gemini path is not exercised in CI because it needs a key.
+
+## Roadmap
+
+1. A held-out labelled set written by someone else, with inter-rater agreement.
+2. A hybrid scorer with embeddings, kept only if it beats the current one on that set.
+3. Per-user authentication and roles; Postgres checkpoints for more than one replica.
+4. Automatic retention and encryption at rest.
+
+## More
+
+- [`INTERVIEW_GUIDE.md`](INTERVIEW_GUIDE.md): 20 design questions with answers.
+- [`docs/adr/`](docs/adr): architecture decisions.
+- [`CHANGELOG.md`](CHANGELOG.md), [`CONTRIBUTING.md`](CONTRIBUTING.md).
